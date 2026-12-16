@@ -23,6 +23,16 @@ class InkStroke {
   InkStroke add(InkPoint point) => InkStroke([...points, point]);
 }
 
+/// Thrown when handwriting recognition cannot be set up.
+class HandwritingUnavailable implements Exception {
+  const HandwritingUnavailable(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Turns handwriting into text candidates.
 abstract interface class HandwritingRecognizer {
   /// Makes the recognizer usable (downloads the Korean model if needed).
@@ -53,17 +63,26 @@ class MlKitHandwritingRecognizer implements HandwritingRecognizer {
 
   @override
   Future<bool> prepare() async {
-    if (!isSupportedPlatform) return false;
+    if (!isSupportedPlatform) {
+      debugPrint('[ink] handwriting recognition is not supported here');
+      return false;
+    }
     final manager = mlkit.DigitalInkRecognizerModelManager();
     final downloaded = await manager.isModelDownloaded(_languageCode);
+    debugPrint('[ink] Korean model downloaded: $downloaded');
     if (!downloaded) {
+      debugPrint('[ink] downloading the Korean model...');
       final ok = await manager.downloadModel(
         _languageCode,
         isWifiRequired: false,
       );
-      if (!ok) return false;
+      debugPrint('[ink] download finished, success: $ok');
+      if (!ok) {
+        throw const HandwritingUnavailable('한국어 손글씨 모델을 내려받지 못했어요.');
+      }
     }
     _recognizer ??= mlkit.DigitalInkRecognizer(languageCode: _languageCode);
+    debugPrint('[ink] recognizer ready');
     return true;
   }
 
@@ -85,6 +104,7 @@ class MlKitHandwritingRecognizer implements HandwritingRecognizer {
                 mlkit.StrokePoint(x: p.x, y: p.y, t: p.t),
             ],
       ];
+    debugPrint('[ink] recognizing ${strokes.length} strokes');
     final candidates = await recognizer.recognize(
       ink,
       context: mlkit.DigitalInkRecognitionContext(
@@ -92,6 +112,7 @@ class MlKitHandwritingRecognizer implements HandwritingRecognizer {
         writingArea: mlkit.WritingArea(width: width, height: height),
       ),
     );
+    debugPrint('[ink] candidates: ${[for (final c in candidates) c.text]}');
     return [for (final c in candidates) c.text];
   }
 
@@ -110,6 +131,14 @@ final handwritingRecognizerProvider = Provider<HandwritingRecognizer>((ref) {
 
 /// Whether automatic handwriting checking is ready. Loading while the Korean
 /// model downloads; false (or an error) means the learner checks by eye.
-final handwritingReadyProvider = FutureProvider<bool>((ref) {
-  return ref.watch(handwritingRecognizerProvider).prepare();
-});
+///
+/// Automatic retry is off: a failed download is shown at once, and the
+/// screen offers a retry button.
+final handwritingReadyProvider = FutureProvider<bool>((ref) async {
+  try {
+    return await ref.watch(handwritingRecognizerProvider).prepare();
+  } catch (error) {
+    debugPrint('[ink] setup failed: $error');
+    rethrow;
+  }
+}, retry: (retryCount, error) => null);

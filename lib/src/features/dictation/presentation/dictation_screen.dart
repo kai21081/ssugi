@@ -105,20 +105,44 @@ class _RecognizerStatus extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ready = ref.watch(handwritingReadyProvider);
-    final text = switch (ready) {
+    final small = Theme.of(context).textTheme.bodySmall;
+    final Widget? child = switch (ready) {
       AsyncData(value: true) => null,
-      AsyncData() || AsyncError() => '이 기기에서는 자동 채점을 쓸 수 없어요. 정답을 보고 스스로 확인해요.',
-      _ => '손글씨 인식을 준비하고 있어요…',
-    };
-    if (text == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodySmall,
+      AsyncLoading() => Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox.square(
+            dimension: 12,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text('한국어 손글씨 모델을 내려받고 있어요 (처음 한 번만)…', style: small),
+          ),
+        ],
       ),
-    );
+      AsyncError(:final error) => Column(
+        children: [
+          Text(
+            '자동 채점을 준비하지 못했어요. 정답을 보고 스스로 확인해요.',
+            textAlign: TextAlign.center,
+            style: small,
+          ),
+          Text('($error)', textAlign: TextAlign.center, style: small),
+          TextButton(
+            onPressed: () => ref.invalidate(handwritingReadyProvider),
+            child: const Text('다시 시도'),
+          ),
+        ],
+      ),
+      AsyncData() => Text(
+        '이 기기에서는 자동 채점을 쓸 수 없어요. 정답을 보고 스스로 확인해요.',
+        textAlign: TextAlign.center,
+        style: small,
+      ),
+    };
+    if (child == null) return const SizedBox.shrink();
+    return Padding(padding: const EdgeInsets.only(bottom: 8), child: child);
   }
 }
 

@@ -97,6 +97,37 @@ void main() {
     });
   });
 
+  test('waits for the model download before checking', () async {
+    tts = FakeTts();
+    recognizer = FakeRecognizer(prepareDelay: const Duration(milliseconds: 50))
+      ..candidates = ['?'];
+    container = ProviderContainer.test(
+      overrides: fakeOverrides(tts: tts, recognizer: recognizer),
+    );
+    container.listen(provider, (_, _) {});
+    container.listen(handwritingPadProvider, (_, _) {});
+    recognizer.candidates = [state().current.answer];
+    write();
+
+    final checking = check();
+    expect(state().phase, DictationPhase.checking);
+    await checking;
+    expect(state().lastOutcome!.isCorrect, isTrue);
+  });
+
+  test('falls back to self-check when setup fails', () async {
+    tts = FakeTts();
+    recognizer = FakeRecognizer(failSetup: true);
+    container = ProviderContainer.test(
+      overrides: fakeOverrides(tts: tts, recognizer: recognizer),
+    );
+    container.listen(provider, (_, _) {});
+    container.listen(handwritingPadProvider, (_, _) {});
+    write();
+    await check();
+    expect(state().phase, DictationPhase.selfCheck);
+  });
+
   group('without handwriting recognition', () {
     setUp(() => setUpWith(available: false));
 

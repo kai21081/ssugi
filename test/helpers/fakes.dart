@@ -23,15 +23,25 @@ class FakeTts implements TtsService {
 }
 
 class FakeRecognizer implements HandwritingRecognizer {
-  FakeRecognizer({this.available = true});
+  FakeRecognizer({
+    this.available = true,
+    this.failSetup = false,
+    this.prepareDelay = Duration.zero,
+  });
 
   final bool available;
+  final bool failSetup;
+  final Duration prepareDelay;
 
   /// What the next call to [recognize] returns.
   List<String> candidates = const [];
 
   @override
-  Future<bool> prepare() async => available;
+  Future<bool> prepare() async {
+    await Future<void>.delayed(prepareDelay);
+    if (failSetup) throw const HandwritingUnavailable('setup failed');
+    return available;
+  }
 
   @override
   Future<List<String>> recognize(

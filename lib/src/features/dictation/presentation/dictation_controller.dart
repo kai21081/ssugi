@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../common/random_provider.dart';
@@ -96,19 +97,28 @@ class DictationController extends Notifier<DictationState> {
     final strokes = ref.read(handwritingPadProvider);
     if (strokes.isEmpty) return;
 
-    final ready = ref.read(handwritingReadyProvider).value ?? false;
+    state = state.copyWith(phase: DictationPhase.checking);
+
+    // If the Korean model is still downloading, wait for it.
+    bool ready;
+    try {
+      ready = await ref.read(handwritingReadyProvider.future);
+    } catch (_) {
+      ready = false;
+    }
+    if (!ref.mounted) return;
     if (!ready) {
       state = state.copyWith(phase: DictationPhase.selfCheck);
       return;
     }
 
-    state = state.copyWith(phase: DictationPhase.checking);
     List<String> candidates;
     try {
       candidates = await ref
           .read(handwritingRecognizerProvider)
           .recognize(strokes, width: width, height: height);
-    } catch (_) {
+    } catch (error) {
+      debugPrint('[ink] recognition failed: $error');
       candidates = const [];
     }
     if (!ref.mounted) return;
