@@ -8,7 +8,6 @@ class DictationRepository {
   List<DictationItem> itemsFor(DictationLevel level) => switch (level) {
     DictationLevel.basic => _basic,
     DictationLevel.batchim => _batchim,
-    DictationLevel.sentence => _sentence,
   };
 
   static const _basic = [
@@ -39,19 +38,6 @@ class DictationRepository {
     DictationItem('읽어요', context: '동화책을 읽어요.'),
     DictationItem('맑아요', context: '오늘은 하늘이 맑아요.'),
     DictationItem('넓어요', context: '운동장이 넓어요.'),
-  ];
-
-  static const _sentence = [
-    DictationItem('책을 읽어요.'),
-    DictationItem('손을 깨끗이 씻어요.'),
-    DictationItem('하늘이 맑아요.'),
-    DictationItem('친구와 같이 놀아요.'),
-    DictationItem('꽃이 활짝 피었어요.'),
-    DictationItem('의자에 앉으세요.'),
-    DictationItem('밥을 많이 먹었어요.'),
-    DictationItem('바람이 시원해요.'),
-    DictationItem('강아지가 짖어요.'),
-    DictationItem('숙제를 다 했어요.'),
   ];
 }
 

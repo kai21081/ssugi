@@ -2,10 +2,11 @@
 
 A small Flutter app for practising Korean writing:
 
-- **받아쓰기 (dictation)** – the app reads a word or short sentence aloud
+- **받아쓰기 (dictation)** – the app reads a word aloud
   (text-to-speech). You write it with your finger on the screen and the app
   checks your handwriting with on-device recognition (Google ML Kit Digital
-  Ink, Korean model). Three levels: 기초 낱말, 받침 낱말, 짧은 문장.
+  Ink, Korean model). Two levels: 기초 낱말 and 받침 낱말. 받아쓰기 is words only; spacing is
+  practised by reading sentences in 띄어쓰기.
 - **띄어쓰기 (spacing)** – a sentence is shown with all spaces removed. Tap
   between letters to mark where the spaces go, then check. Missing and extra
   spaces are marked, with a short explanation of the rule.
