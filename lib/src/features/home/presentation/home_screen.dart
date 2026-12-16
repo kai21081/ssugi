@@ -43,7 +43,7 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('한글 연습장')),
+      appBar: AppBar(title: const Text('한글 쓰기 연습장')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),

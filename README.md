@@ -1,4 +1,4 @@
-# Ssugi (한글 연습장)
+# Ssugi (한글 쓰기 연습장)
 
 A small Flutter app for practising Korean writing:
 
