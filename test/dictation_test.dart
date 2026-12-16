@@ -1,0 +1,127 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ssugi/src/features/dictation/domain/dictation_item.dart';
+import 'package:ssugi/src/features/dictation/presentation/dictation_controller.dart';
+import 'package:ssugi/src/features/dictation/presentation/handwriting_pad_controller.dart';
+import 'package:ssugi/src/services/handwriting_recognizer.dart';
+
+import 'helpers/fakes.dart';
+
+void main() {
+  late ProviderContainer container;
+  late FakeTts tts;
+  late FakeRecognizer recognizer;
+  final provider = dictationControllerProvider(DictationLevel.batchim);
+
+  Future<void> setUpWith({required bool available}) async {
+    tts = FakeTts();
+    recognizer = FakeRecognizer(available: available);
+    container = ProviderContainer.test(
+      overrides: fakeOverrides(tts: tts, recognizer: recognizer),
+    );
+    container.listen(provider, (_, _) {});
+    container.listen(handwritingPadProvider, (_, _) {});
+    await container.read(handwritingReadyProvider.future);
+  }
+
+  DictationController controller() => container.read(provider.notifier);
+  DictationState state() => container.read(provider);
+
+  void write() {
+    final pad = container.read(handwritingPadProvider.notifier);
+    pad.startStroke(0, 0);
+    pad.extendStroke(10, 10);
+  }
+
+  Future<void> check() => controller().check(width: 300, height: 200);
+
+  group('with handwriting recognition', () {
+    setUp(() => setUpWith(available: true));
+
+    test('does nothing when nothing is written', () async {
+      await check();
+      expect(state().phase, DictationPhase.writing);
+    });
+
+    test('correct when any candidate matches the answer', () async {
+      recognizer.candidates = ['가치', state().current.answer];
+      write();
+      await check();
+
+      expect(state().phase, DictationPhase.answered);
+      expect(state().lastOutcome!.isCorrect, isTrue);
+      expect(state().recognized, state().current.answer);
+    });
+
+    test('wrong answer can be overruled by the learner', () async {
+      recognizer.candidates = ['틀린글자'];
+      write();
+      await check();
+
+      expect(state().lastOutcome!.isCorrect, isFalse);
+      expect(state().recognized, '틀린글자');
+      controller().markLastAsCorrect();
+      expect(state().lastOutcome!.isCorrect, isTrue);
+      expect(state().outcomes, hasLength(1));
+    });
+
+    test('retry clears the pad and discards the verdict', () async {
+      recognizer.candidates = ['틀린글자'];
+      write();
+      await check();
+      controller().retry();
+
+      expect(state().phase, DictationPhase.writing);
+      expect(state().outcomes, isEmpty);
+      expect(container.read(handwritingPadProvider), isEmpty);
+    });
+
+    test('next speaks the following item and finishes at the end', () async {
+      final total = state().items.length;
+      for (var i = 0; i < total; i++) {
+        recognizer.candidates = [state().current.answer];
+        write();
+        await check();
+        controller().next();
+      }
+      expect(state().phase, DictationPhase.finished);
+      expect(state().correctCount, total);
+      expect(tts.spoken, hasLength(total - 1));
+    });
+
+    test('falls back to self-check when nothing is recognized', () async {
+      recognizer.candidates = const [];
+      write();
+      await check();
+      expect(state().phase, DictationPhase.selfCheck);
+    });
+  });
+
+  group('without handwriting recognition', () {
+    setUp(() => setUpWith(available: false));
+
+    test('shows the answer and lets the learner grade it', () async {
+      write();
+      await check();
+      expect(state().phase, DictationPhase.selfCheck);
+
+      controller().selfGrade(isCorrect: true);
+      expect(state().phase, DictationPhase.answered);
+      expect(state().lastOutcome!.isCorrect, isTrue);
+    });
+  });
+
+  test('pad undo removes the last stroke', () {
+    container = ProviderContainer.test();
+    container.listen(handwritingPadProvider, (_, _) {});
+    final pad = container.read(handwritingPadProvider.notifier);
+    pad.startStroke(0, 0);
+    pad.extendStroke(1, 1);
+    pad.startStroke(5, 5);
+    expect(container.read(handwritingPadProvider), hasLength(2));
+    expect(container.read(handwritingPadProvider).first.points, hasLength(2));
+    pad.undo();
+    expect(container.read(handwritingPadProvider), hasLength(1));
+    expect(container.read(handwritingPadProvider).first, isA<InkStroke>());
+  });
+}
