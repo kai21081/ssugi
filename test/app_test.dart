@@ -7,14 +7,14 @@ import 'package:ssugi/src/features/dictation/presentation/handwriting_pad.dart';
 import 'helpers/fakes.dart';
 
 void main() {
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(WidgetTester tester, {FakeTts? tts}) async {
     // A phone-sized screen.
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: fakeOverrides(),
+        overrides: fakeOverrides(tts: tts),
         child: const KoreanPracticeApp(),
       ),
     );
@@ -68,5 +68,19 @@ void main() {
 
     // The fake recognizer reads nothing, so the learner checks by eye.
     expect(find.text('맞게 썼어요'), findsOneWidget);
+  });
+
+  testWidgets('warns when the device has no Korean voice', (tester) async {
+    await pumpApp(tester, tts: FakeTts(hasKorean: false));
+    await tester.tap(find.text('띄어쓰기'));
+    await tester.pumpAndSettle();
+    expect(find.text('이 기기에 한국어 음성이 없어요.'), findsOneWidget);
+  });
+
+  testWidgets('no warning when a Korean voice exists', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('띄어쓰기'));
+    await tester.pumpAndSettle();
+    expect(find.text('이 기기에 한국어 음성이 없어요.'), findsNothing);
   });
 }

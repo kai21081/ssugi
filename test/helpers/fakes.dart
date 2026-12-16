@@ -6,7 +6,13 @@ import 'package:ssugi/src/services/handwriting_recognizer.dart';
 import 'package:ssugi/src/services/tts_service.dart';
 
 class FakeTts implements TtsService {
+  FakeTts({this.hasKorean = true});
+
+  final bool hasKorean;
   final spoken = <String>[];
+
+  @override
+  Future<bool> prepare() async => hasKorean;
 
   @override
   Future<void> speak(String text, {bool slow = false}) async =>

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../common/widgets/korean_voice_warning.dart';
 import '../../../common/widgets/session_summary.dart';
 import '../../../services/handwriting_recognizer.dart';
 import '../domain/dictation_item.dart';
@@ -67,6 +68,7 @@ class _DictationScreenState extends ConsumerState<DictationScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const KoreanVoiceWarning(),
                     const _RecognizerStatus(),
                     _ListenButtons(
                       hasContext: state.current.context != null,

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../common/widgets/korean_voice_warning.dart';
 import '../../../common/widgets/session_summary.dart';
 import 'spacing_controller.dart';
 
@@ -35,6 +36,7 @@ class SpacingScreen extends ConsumerWidget {
             : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  const KoreanVoiceWarning(),
                   Text(
                     '글자 사이를 눌러 띄어 쓸 곳을 표시하세요.',
                     textAlign: TextAlign.center,
