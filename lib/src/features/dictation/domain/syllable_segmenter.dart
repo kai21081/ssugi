@@ -27,8 +27,12 @@ class InkBounds {
 /// one's width (the ㅏ of 하 is one column; its short stroke barely
 /// reaching under the next syllable is not enough to join that).
 ///
-/// A column is a syllable or part of one: the ㄴ and ㅣ of 니 are two
-/// columns. Each column keeps its strokes in the order they were drawn.
+/// A Korean syllable never starts with a vowel, so a tall, narrow column
+/// (a vertical vowel such as the ㅣ of 니 or 이) always joins the column on
+/// its left.
+///
+/// A column is a syllable or part of one. Each column keeps its strokes in
+/// the order they were drawn.
 List<List<InkStroke>> columnClusters(List<InkStroke> strokes) {
   final drawn = strokes.where((s) => s.points.isNotEmpty).toList();
   if (drawn.isEmpty) return const [];
@@ -41,6 +45,13 @@ List<List<InkStroke>> columnClusters(List<InkStroke> strokes) {
       last.add(stroke);
     } else {
       groups.add(_Group(stroke));
+    }
+  }
+
+  final inkHeight = InkBounds.of(drawn).height;
+  for (var i = groups.length - 1; i > 0; i--) {
+    if (groups[i].width < _verticalVowelRatio * inkHeight) {
+      groups[i - 1].merge(groups.removeAt(i));
     }
   }
   return [for (final g in groups) g.inDrawingOrder(drawn)];
@@ -74,6 +85,10 @@ List<List<InkStroke>> segmentSyllables(
   drawn.sort((a, b) => order[a]!.compareTo(order[b]!));
   return [for (final g in groups) g.inDrawingOrder(drawn)];
 }
+
+/// Columns narrower than this share of the writing's height are vertical
+/// vowel strokes (ㅣ, the stems of ㅏ, ㅐ, ㅔ …).
+const _verticalVowelRatio = 0.3;
 
 /// True for one complete Hangul syllable such as 가 or 힣, but not a lone
 /// letter such as ㄴ.

@@ -29,11 +29,21 @@ void main() {
     expect(segmentSyllables([mieum, uBar, uStem], 3), hasLength(1));
   });
 
-  test('keeps parts apart when more syllables are expected', () {
-    expect(segmentSyllables(strokes, 3), [
-      [nieun],
-      [iVowel],
-      [mieum, uBar, uStem],
+  test(
+    'a vertical vowel never starts a syllable, even if more are expected',
+    () {
+      expect(columnClusters(strokes), [
+        [nieun, iVowel],
+        [mieum, uBar, uStem],
+      ]);
+      expect(segmentSyllables(strokes, 3), hasLength(2));
+    },
+  );
+
+  test('the first column stays even when it is narrow', () {
+    final stem = line(0, 0, 10, 300);
+    expect(columnClusters([stem]), [
+      [stem],
     ]);
   });
 

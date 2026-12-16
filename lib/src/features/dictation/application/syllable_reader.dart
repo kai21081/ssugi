@@ -18,7 +18,8 @@ class SyllableReading {
 /// Gaps alone cannot tell the ㅇ|ㅣ of 이 from the space between two
 /// syllables, so this tries every way to group the [columnClusters] into
 /// boxes of up to [maxColumnsPerBox] columns, and keeps the split where the
-/// most boxes read as one complete syllable (a lone ㄴ or ㅣ does not).
+/// most boxes read as one complete syllable. A box that reads as a lone
+/// letter (ㄴ, ㅏ) is ruled out, since Korean is written in whole syllables.
 /// Ties go to the split closest to [expectedCount] boxes.
 ///
 /// A misspelled syllable (니 for 나) is still a complete syllable, so this
@@ -49,7 +50,11 @@ Future<SyllableReading?> readSyllables({
 
   int boxScore(int start, int end) {
     final text = reads[(start, end)];
-    return text != null && isHangulSyllable(text) ? 1 : -1;
+    if (text != null && isHangulSyllable(text)) return 1;
+    // A box is never a lone letter (ㄴ, ㅏ, or a stray "l"): Korean writes
+    // whole syllables. Rule it out unless nothing else is possible.
+    if (text != null && text.runes.length == 1) return -1000;
+    return -1;
   }
 
   // best[end][boxes]: the best score for columns[0, end) in that many boxes,

@@ -116,8 +116,8 @@ void main() {
   });
 
   test('more complete syllables beat fewer boxes', () async {
-    final a = line(0, 0, 10, 10);
-    final b = line(100, 0, 110, 10);
+    final a = line(0, 0, 50, 10);
+    final b = line(100, 0, 150, 10);
     final names = {a: 'a', b: 'b'};
     // "가나" (two boxes) and "각" (one box) are both made of complete
     // syllables; more of them wins.
@@ -128,6 +128,21 @@ void main() {
     );
     expect(result!.text, '가나');
   });
+
+  test(
+    'a lone letter box loses even to a box that is not a syllable',
+    () async {
+      final a = line(0, 0, 100, 100);
+      final b = line(150, 0, 250, 100);
+      final names = {a: 'a', b: 'b'};
+      final result = await readSyllables(
+        strokes: [a, b],
+        expectedCount: 2,
+        read: reader(names, {'a': '가', 'b': 'ㄴ', 'a+b': '간?'}),
+      );
+      expect(result!.text, '간?');
+    },
+  );
 
   test('isHangulSyllable', () {
     expect(isHangulSyllable('가'), isTrue);
