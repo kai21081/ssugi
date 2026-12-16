@@ -26,13 +26,18 @@ class SyllableGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // While writing, a quick split by gaps; after checking, the split the
-    // per-box reading actually used.
-    final live = ref.watch(syllableBoxesProvider(expectedCount));
+    // While writing: the split used for grading, redone when the pen
+    // rests, with a quick split by gaps until the first one is ready.
+    // After checking: the split the per-box reading actually used.
+    final quick = ref.watch(quickSyllableBoxesProvider(expectedCount));
+    // While a new split is being read, its previous value is out of date
+    // (it lacks the latest strokes), so show the quick split meanwhile.
+    final gradedAsync = ref.watch(syllableBoxesProvider(expectedCount));
+    final graded = gradedAsync.isLoading ? null : gradedAsync.value;
     final checked = ref.watch(
       dictationControllerProvider(level).select((s) => s.reading?.boxStrokes),
     );
-    final syllables = checked ?? live;
+    final List<List<InkStroke>> syllables = checked ?? graded ?? quick;
     final scheme = Theme.of(context).colorScheme;
 
     return SizedBox(

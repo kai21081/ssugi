@@ -50,7 +50,7 @@ List<List<InkStroke>> columnClusters(List<InkStroke> strokes) {
 
   final inkHeight = InkBounds.of(drawn).height;
   for (var i = groups.length - 1; i > 0; i--) {
-    if (groups[i].width < _verticalVowelRatio * inkHeight) {
+    if (groups[i].isVerticalVowel(inkHeight)) {
       groups[i - 1].merge(groups.removeAt(i));
     }
   }
@@ -59,8 +59,11 @@ List<List<InkStroke>> columnClusters(List<InkStroke> strokes) {
 
 /// Splits handwriting written left to right into at most [expectedCount]
 /// syllables using only the gaps between [columnClusters]: neighbours with
-/// the narrowest gap are joined first. Fast enough to run while writing;
-/// `readSyllables` makes the final split with help from the recognizer.
+/// the narrowest gap are joined first.
+///
+/// A quick guess, used until the recognizer-guided split is ready or when
+/// recognition is unavailable; it can be wrong when syllables overlap (a ㅏ
+/// reaching under the next one). `readSyllables` makes the real split.
 List<List<InkStroke>> segmentSyllables(
   List<InkStroke> strokes,
   int expectedCount,
@@ -68,16 +71,17 @@ List<List<InkStroke>> segmentSyllables(
   final columns = columnClusters(strokes);
   final groups = [for (final column in columns) _Group.of(column)];
 
+  // Join the narrowest gap until there are as many groups as syllables.
   final target = max(1, expectedCount);
   while (groups.length > target) {
-    var narrowest = 0;
+    var join = 0;
     for (var i = 1; i < groups.length - 1; i++) {
       if (groups[i].gapToNext(groups[i + 1]) <
-          groups[narrowest].gapToNext(groups[narrowest + 1])) {
-        narrowest = i;
+          groups[join].gapToNext(groups[join + 1])) {
+        join = i;
       }
     }
-    groups[narrowest].merge(groups.removeAt(narrowest + 1));
+    groups[join].merge(groups.removeAt(join + 1));
   }
 
   final drawn = [for (final column in columns) ...column];
@@ -85,10 +89,6 @@ List<List<InkStroke>> segmentSyllables(
   drawn.sort((a, b) => order[a]!.compareTo(order[b]!));
   return [for (final g in groups) g.inDrawingOrder(drawn)];
 }
-
-/// Columns narrower than this share of the writing's height are vertical
-/// vowel strokes (ㅣ, the stems of ㅏ, ㅐ, ㅔ …).
-const _verticalVowelRatio = 0.3;
 
 /// True for one complete Hangul syllable such as 가 or 힣, but not a lone
 /// letter such as ㄴ.
@@ -129,6 +129,17 @@ class _Group {
   double maxX;
 
   double get width => maxX - minX;
+
+  double get height {
+    final top = strokes.map((s) => s.minY).reduce(min);
+    final bottom = strokes.map((s) => s.maxY).reduce(max);
+    return bottom - top;
+  }
+
+  /// Tall and narrow, like ㅣ or the stem of ㅐ: always part of the
+  /// syllable on its left.
+  bool isVerticalVowel(double inkHeight) =>
+      width < 0.3 * inkHeight && height >= 2.5 * max(width, 1);
 
   bool overlaps(InkStroke stroke) {
     final overlap = min(maxX, stroke.maxX) - max(minX, stroke.minX);

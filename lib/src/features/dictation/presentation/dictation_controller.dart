@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -154,6 +157,7 @@ class DictationController extends Notifier<DictationState> {
       },
     );
     debugPrint('[ink] whole: $whole, boxes: ${bySyllable?.text}');
+    if (kDebugMode) _printSample(answer, strokes);
     if (!ref.mounted) return;
 
     final reading = DictationReading(
@@ -268,9 +272,80 @@ final dictationControllerProvider = NotifierProvider.autoDispose
 /// How many syllables (letters, without spaces or punctuation) [answer] has.
 int syllableCount(String answer) => normalizeLetters(answer).length;
 
-/// The current handwriting split into syllable boxes, for the live grid.
-final syllableBoxesProvider = Provider.autoDispose
+/// The current handwriting split into syllable boxes by gaps alone: an
+/// instant guess for the live grid.
+final quickSyllableBoxesProvider = Provider.autoDispose
     .family<List<List<InkStroke>>, int>(
       (ref, expectedCount) =>
           segmentSyllables(ref.watch(handwritingPadProvider), expectedCount),
     );
+
+/// The current handwriting split into syllable boxes the same way it is
+/// graded (see [readSyllables]). Runs once the pen has rested for a moment,
+/// so it does not read on every point drawn.
+final syllableBoxesProvider = FutureProvider.autoDispose
+    .family<List<List<InkStroke>>, int>((ref, expectedCount) async {
+      final strokes = ref.watch(handwritingPadProvider);
+      if (strokes.isEmpty) return const [];
+
+      // Wait for the pen to rest. A newer drawing disposes this one, which
+      // cancels the wait.
+      var cancelled = false;
+      final rested = Completer<void>();
+      final timer = Timer(const Duration(milliseconds: 300), rested.complete);
+      ref.onDispose(() {
+        cancelled = true;
+        timer.cancel();
+        if (!rested.isCompleted) rested.complete();
+      });
+      await rested.future;
+      if (cancelled) throw const _Superseded();
+
+      final ready = await ref.watch(handwritingReadyProvider.future);
+      if (!ready) return segmentSyllables(strokes, expectedCount);
+
+      final recognizer = ref.read(handwritingRecognizerProvider);
+      final reading = await readSyllables(
+        strokes: strokes,
+        expectedCount: expectedCount,
+        read: (box) async {
+          if (cancelled) return null;
+          final normalized = normalizeInk(box);
+          try {
+            final candidates = await recognizer.recognize(
+              normalized.strokes,
+              width: normalized.width,
+              height: normalized.height,
+            );
+            return candidates.firstOrNull;
+          } catch (_) {
+            return null;
+          }
+        },
+      );
+      if (cancelled) throw const _Superseded();
+      return reading?.boxes ?? segmentSyllables(strokes, expectedCount);
+    }, retry: (_, _) => null);
+
+/// The handwriting changed before the split finished; a newer one follows.
+class _Superseded implements Exception {
+  const _Superseded();
+}
+
+/// Prints the handwriting in the format of `test/fixtures/handwriting`, so
+/// a writing can be saved as a test case. Debug builds only.
+void _printSample(String answer, List<InkStroke> strokes) {
+  final sample = jsonEncode({
+    'answer': answer,
+    'strokes': [
+      for (final s in strokes)
+        [
+          for (final p in s.points)
+            [(p.x * 10).round() / 10, (p.y * 10).round() / 10, p.t],
+        ],
+    ],
+  });
+  // debugPrint splits long lines; print keeps the sample on one line.
+  // ignore: avoid_print
+  print('[ink-sample] $sample');
+}
