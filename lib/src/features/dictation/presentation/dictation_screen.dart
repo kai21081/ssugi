@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../common/text_normalizer.dart';
 import '../../../common/widgets/korean_voice_warning.dart';
 import '../../../common/widgets/session_summary.dart';
 import '../../../services/handwriting_recognizer.dart';
@@ -8,6 +9,7 @@ import '../domain/dictation_item.dart';
 import 'dictation_controller.dart';
 import 'handwriting_pad.dart';
 import 'handwriting_pad_controller.dart';
+import 'syllable_grid.dart';
 
 class DictationScreen extends ConsumerStatefulWidget {
   const DictationScreen({super.key, required this.level});
@@ -85,6 +87,10 @@ class _DictationScreenState extends ConsumerState<DictationScreen> {
                     ),
                     if (state.phase == DictationPhase.writing)
                       const _PadTools(),
+                    const SizedBox(height: 8),
+                    SyllableGrid(
+                      expectedCount: syllableCount(state.current.answer),
+                    ),
                     const SizedBox(height: 12),
                     _BottomPanel(
                       state: state,
@@ -294,8 +300,8 @@ class _BottomPanel extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium,
             ),
-            if (state.recognized != null)
-              Text('읽은 글자: ${state.recognized}', textAlign: TextAlign.center),
+            if (state.reading case final reading?)
+              _ReadingComparison(reading: reading, answer: answer),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -314,7 +320,7 @@ class _BottomPanel extends ConsumerWidget {
                 ),
               ],
             ),
-            if (state.recognized != null)
+            if (state.reading != null)
               TextButton(
                 onPressed: controller.flipLastVerdict,
                 child: Text(
@@ -326,5 +332,41 @@ class _BottomPanel extends ConsumerWidget {
       case DictationPhase.finished:
         return const SizedBox.shrink();
     }
+  }
+}
+
+/// Shows both readings of the handwriting, each marked right or wrong.
+class _ReadingComparison extends StatelessWidget {
+  const _ReadingComparison({required this.reading, required this.answer});
+
+  final DictationReading reading;
+  final String answer;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _row(context, '칸별로 읽기', reading.boxes),
+        _row(context, '전체로 읽기', reading.whole),
+      ],
+    );
+  }
+
+  Widget _row(BuildContext context, String label, String? read) {
+    final scheme = Theme.of(context).colorScheme;
+    final ok = read != null && sameLetters(read, answer);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text('$label: ${read ?? '읽지 못했어요'}'),
+        const SizedBox(width: 4),
+        if (read != null)
+          Icon(
+            ok ? Icons.check : Icons.close,
+            size: 18,
+            color: ok ? scheme.primary : scheme.error,
+          ),
+      ],
+    );
   }
 }

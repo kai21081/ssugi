@@ -33,8 +33,11 @@ class FakeRecognizer implements HandwritingRecognizer {
   final bool failSetup;
   final Duration prepareDelay;
 
-  /// What the next call to [recognize] returns.
+  /// What [recognize] returns, unless [respond] is set.
   List<String> candidates = const [];
+
+  /// Answers each [recognize] call based on the strokes it gets.
+  List<String> Function(List<InkStroke> strokes)? respond;
 
   @override
   Future<bool> prepare() async {
@@ -48,7 +51,7 @@ class FakeRecognizer implements HandwritingRecognizer {
     List<InkStroke> strokes, {
     required double width,
     required double height,
-  }) async => candidates;
+  }) async => respond?.call(strokes) ?? candidates;
 
   @override
   Future<void> close() async {}

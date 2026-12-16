@@ -63,6 +63,7 @@ void main() {
     expect(find.text('듣기'), findsOneWidget);
     await tester.drag(find.byType(HandwritingPad), const Offset(80, 20));
     await tester.pump();
+    expect(find.byKey(const ValueKey('syllable-box-0')), findsOneWidget);
     await tester.tap(find.text('확인하기'));
     await tester.pumpAndSettle();
 

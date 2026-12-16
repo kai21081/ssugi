@@ -50,7 +50,7 @@ void main() {
 
       expect(state().phase, DictationPhase.answered);
       expect(state().lastOutcome!.isCorrect, isTrue);
-      expect(state().recognized, state().current.answer);
+      expect(state().reading!.graded, state().current.answer);
     });
 
     test('a lower-ranked guess does not count', () async {
@@ -61,7 +61,7 @@ void main() {
       await check();
 
       expect(state().lastOutcome!.isCorrect, isFalse);
-      expect(state().recognized, '틀린글자');
+      expect(state().reading!.graded, '틀린글자');
     });
 
     test('the learner can flip the verdict', () async {
@@ -70,7 +70,7 @@ void main() {
       await check();
 
       expect(state().lastOutcome!.isCorrect, isFalse);
-      expect(state().recognized, '틀린글자');
+      expect(state().reading!.graded, '틀린글자');
       controller().flipLastVerdict();
       expect(state().lastOutcome!.isCorrect, isTrue);
       controller().flipLastVerdict();
@@ -139,6 +139,35 @@ void main() {
     write();
     await check();
     expect(state().phase, DictationPhase.selfCheck);
+  });
+
+  test('grades the per-box reading when the whole reading differs', () async {
+    tts = FakeTts();
+    // The whole word gets autocorrected to the answer, but the boxes read
+    // what was actually written.
+    recognizer = FakeRecognizer()
+      ..respond = (strokes) => strokes.length > 1 ? ['정답'] : ['오'];
+    container = ProviderContainer.test(
+      overrides: fakeOverrides(tts: tts, recognizer: recognizer),
+    );
+    container.listen(provider, (_, _) {});
+    container.listen(handwritingPadProvider, (_, _) {});
+    await container.read(handwritingReadyProvider.future);
+    recognizer.respond = (strokes) =>
+        strokes.length > 1 ? [state().current.answer] : ['오'];
+
+    // Two strokes far apart: one per syllable box.
+    final pad = container.read(handwritingPadProvider.notifier);
+    pad.startStroke(0, 0);
+    pad.extendStroke(20, 40);
+    pad.startStroke(200, 0);
+    pad.extendStroke(220, 40);
+    await check();
+
+    final reading = state().reading!;
+    expect(reading.whole, state().current.answer);
+    expect(reading.boxes, '오오');
+    expect(state().lastOutcome!.isCorrect, isFalse);
   });
 
   group('without handwriting recognition', () {

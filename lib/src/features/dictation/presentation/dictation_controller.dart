@@ -8,6 +8,7 @@ import '../../../services/handwriting_recognizer.dart';
 import '../../../services/tts_service.dart';
 import '../data/dictation_repository.dart';
 import '../domain/dictation_item.dart';
+import '../domain/syllable_segmenter.dart';
 import 'handwriting_pad_controller.dart';
 
 enum DictationPhase {
@@ -28,12 +29,27 @@ enum DictationPhase {
   finished,
 }
 
+/// What the recognizer read, in two ways, so they can be compared.
+class DictationReading {
+  const DictationReading({this.whole, this.boxes});
+
+  /// The whole handwriting read at once. ML Kit's language model can pull
+  /// this toward a real word (니무 → 나무).
+  final String? whole;
+
+  /// Each syllable box read on its own, then joined.
+  final String? boxes;
+
+  /// The reading that decides the verdict.
+  String? get graded => boxes ?? whole;
+}
+
 class DictationState {
   const DictationState({
     required this.items,
     this.index = 0,
     this.phase = DictationPhase.writing,
-    this.recognized,
+    this.reading,
     this.outcomes = const [],
   });
 
@@ -42,7 +58,7 @@ class DictationState {
   final DictationPhase phase;
 
   /// What the recognizer read for the current item, if anything.
-  final String? recognized;
+  final DictationReading? reading;
   final List<QuestionOutcome> outcomes;
 
   DictationItem get current => items[index];
@@ -53,14 +69,14 @@ class DictationState {
   DictationState copyWith({
     int? index,
     DictationPhase? phase,
-    String? Function()? recognized,
+    DictationReading? Function()? reading,
     List<QuestionOutcome>? outcomes,
   }) {
     return DictationState(
       items: items,
       index: index ?? this.index,
       phase: phase ?? this.phase,
-      recognized: recognized != null ? recognized() : this.recognized,
+      reading: reading != null ? reading() : this.reading,
       outcomes: outcomes ?? this.outcomes,
     );
   }
@@ -112,30 +128,61 @@ class DictationController extends Notifier<DictationState> {
       return;
     }
 
-    List<String> candidates;
-    try {
-      candidates = await ref
-          .read(handwritingRecognizerProvider)
-          .recognize(strokes, width: width, height: height);
-    } catch (error) {
-      debugPrint('[ink] recognition failed: $error');
-      candidates = const [];
+    final recognizer = ref.read(handwritingRecognizerProvider);
+    final answer = state.current.answer;
+
+    // Read the whole word at once…
+    final whole = await _bestGuess(recognizer, strokes, width, height);
+
+    // …and each syllable box on its own, where no word-level autocorrect
+    // can change one syllable to fit a dictionary word.
+    String? boxes;
+    final syllables = segmentSyllables(strokes, syllableCount(answer));
+    final parts = <String>[];
+    for (final syllable in syllables) {
+      final box = normalizeInk(syllable);
+      final part = await _bestGuess(
+        recognizer,
+        box.strokes,
+        box.width,
+        box.height,
+      );
+      if (part == null) break;
+      parts.add(part);
     }
+    if (parts.length == syllables.length) boxes = parts.join();
+    debugPrint('[ink] whole: $whole, boxes: $boxes ($parts)');
     if (!ref.mounted) return;
 
-    if (candidates.isEmpty) {
+    final reading = DictationReading(whole: whole, boxes: boxes);
+    final graded = reading.graded;
+    if (graded == null) {
       state = state.copyWith(phase: DictationPhase.selfCheck);
       return;
     }
-    // Grade only the recognizer's best guess. Lower-ranked guesses are
-    // often the dictionary word the learner meant to write (시게 → 시계),
-    // which would accept misspellings.
-    final read = candidates.first;
-    state = state.copyWith(recognized: () => read);
-    _record(
-      isCorrect: sameLetters(read, state.current.answer),
-      userAnswer: read,
-    );
+    // Only the best guess counts. Lower-ranked guesses are often the
+    // dictionary word the learner meant to write (시게 → 시계).
+    state = state.copyWith(reading: () => reading);
+    _record(isCorrect: sameLetters(graded, answer), userAnswer: graded);
+  }
+
+  Future<String?> _bestGuess(
+    HandwritingRecognizer recognizer,
+    List<InkStroke> strokes,
+    double width,
+    double height,
+  ) async {
+    try {
+      final candidates = await recognizer.recognize(
+        strokes,
+        width: width,
+        height: height,
+      );
+      return candidates.firstOrNull;
+    } catch (error) {
+      debugPrint('[ink] recognition failed: $error');
+      return null;
+    }
   }
 
   /// The learner's own verdict when checking by eye.
@@ -168,7 +215,7 @@ class DictationController extends Notifier<DictationState> {
     if (state.phase == DictationPhase.answered) {
       state = state.copyWith(
         phase: DictationPhase.writing,
-        recognized: () => null,
+        reading: () => null,
         outcomes: state.outcomes.sublist(0, state.outcomes.length - 1),
       );
     } else {
@@ -186,7 +233,7 @@ class DictationController extends Notifier<DictationState> {
     state = state.copyWith(
       index: state.index + 1,
       phase: DictationPhase.writing,
-      recognized: () => null,
+      reading: () => null,
     );
     speak();
   }
@@ -210,4 +257,14 @@ class DictationController extends Notifier<DictationState> {
 final dictationControllerProvider = NotifierProvider.autoDispose
     .family<DictationController, DictationState, DictationLevel>(
       DictationController.new,
+    );
+
+/// How many syllables (letters, without spaces or punctuation) [answer] has.
+int syllableCount(String answer) => normalizeLetters(answer).length;
+
+/// The current handwriting split into syllable boxes, for the live grid.
+final syllableBoxesProvider = Provider.autoDispose
+    .family<List<List<InkStroke>>, int>(
+      (ref, expectedCount) =>
+          segmentSyllables(ref.watch(handwritingPadProvider), expectedCount),
     );

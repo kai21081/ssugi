@@ -21,6 +21,18 @@ class InkStroke {
   final List<InkPoint> points;
 
   InkStroke add(InkPoint point) => InkStroke([...points, point]);
+
+  double get minX => points.map((p) => p.x).reduce(_min);
+  double get maxX => points.map((p) => p.x).reduce(_max);
+  double get minY => points.map((p) => p.y).reduce(_min);
+  double get maxY => points.map((p) => p.y).reduce(_max);
+
+  /// The same stroke moved by ([dx], [dy]).
+  InkStroke shift(double dx, double dy) =>
+      InkStroke([for (final p in points) InkPoint(p.x + dx, p.y + dy, p.t)]);
+
+  static double _min(double a, double b) => a < b ? a : b;
+  static double _max(double a, double b) => a > b ? a : b;
 }
 
 /// Thrown when handwriting recognition cannot be set up.
