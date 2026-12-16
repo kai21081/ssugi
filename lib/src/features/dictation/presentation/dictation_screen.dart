@@ -89,6 +89,7 @@ class _DictationScreenState extends ConsumerState<DictationScreen> {
                       const _PadTools(),
                     const SizedBox(height: 8),
                     SyllableGrid(
+                      level: widget.level,
                       expectedCount: syllableCount(state.current.answer),
                     ),
                     const SizedBox(height: 12),

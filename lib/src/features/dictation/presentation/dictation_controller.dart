@@ -7,6 +7,7 @@ import '../../../common/text_normalizer.dart';
 import '../../../services/handwriting_recognizer.dart';
 import '../../../services/tts_service.dart';
 import '../data/dictation_repository.dart';
+import '../application/syllable_reader.dart';
 import '../domain/dictation_item.dart';
 import '../domain/syllable_segmenter.dart';
 import 'handwriting_pad_controller.dart';
@@ -31,7 +32,7 @@ enum DictationPhase {
 
 /// What the recognizer read, in two ways, so they can be compared.
 class DictationReading {
-  const DictationReading({this.whole, this.boxes});
+  const DictationReading({this.whole, this.boxes, this.boxStrokes});
 
   /// The whole handwriting read at once. ML Kit's language model can pull
   /// this toward a real word (니무 → 나무).
@@ -39,6 +40,9 @@ class DictationReading {
 
   /// Each syllable box read on its own, then joined.
   final String? boxes;
+
+  /// How the handwriting was split into boxes for [boxes].
+  final List<List<InkStroke>>? boxStrokes;
 
   /// The reading that decides the verdict.
   String? get graded => boxes ?? whole;
@@ -136,25 +140,27 @@ class DictationController extends Notifier<DictationState> {
 
     // …and each syllable box on its own, where no word-level autocorrect
     // can change one syllable to fit a dictionary word.
-    String? boxes;
-    final syllables = segmentSyllables(strokes, syllableCount(answer));
-    final parts = <String>[];
-    for (final syllable in syllables) {
-      final box = normalizeInk(syllable);
-      final part = await _bestGuess(
-        recognizer,
-        box.strokes,
-        box.width,
-        box.height,
-      );
-      if (part == null) break;
-      parts.add(part);
-    }
-    if (parts.length == syllables.length) boxes = parts.join();
-    debugPrint('[ink] whole: $whole, boxes: $boxes ($parts)');
+    final bySyllable = await readSyllables(
+      strokes: strokes,
+      expectedCount: syllableCount(answer),
+      read: (box) {
+        final normalized = normalizeInk(box);
+        return _bestGuess(
+          recognizer,
+          normalized.strokes,
+          normalized.width,
+          normalized.height,
+        );
+      },
+    );
+    debugPrint('[ink] whole: $whole, boxes: ${bySyllable?.text}');
     if (!ref.mounted) return;
 
-    final reading = DictationReading(whole: whole, boxes: boxes);
+    final reading = DictationReading(
+      whole: whole,
+      boxes: bySyllable?.text,
+      boxStrokes: bySyllable?.boxes,
+    );
     final graded = reading.graded;
     if (graded == null) {
       state = state.copyWith(phase: DictationPhase.selfCheck);

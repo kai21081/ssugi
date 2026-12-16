@@ -22,19 +22,14 @@ class InkBounds {
   double get height => bottom - top;
 }
 
-/// Splits handwriting written left to right into syllables, at most
-/// [expectedCount] of them.
+/// Groups strokes into columns, left to right: a stroke joins the column
+/// before it when they overlap horizontally by at least half the narrower
+/// one's width (the ㅏ of 하 is one column; its short stroke barely
+/// reaching under the next syllable is not enough to join that).
 ///
-/// Strokes whose horizontal extents overlap belong to the same syllable
-/// (for example the ㅁ and ㅜ of 무). Parts of one syllable can still stand
-/// apart (the ㄴ and ㅣ of 니), so while there are more groups than
-/// expected, the two neighbours with the narrowest gap are joined.
-///
-/// Each syllable keeps its strokes in the order they were drawn.
-List<List<InkStroke>> segmentSyllables(
-  List<InkStroke> strokes,
-  int expectedCount,
-) {
+/// A column is a syllable or part of one: the ㄴ and ㅣ of 니 are two
+/// columns. Each column keeps its strokes in the order they were drawn.
+List<List<InkStroke>> columnClusters(List<InkStroke> strokes) {
   final drawn = strokes.where((s) => s.points.isNotEmpty).toList();
   if (drawn.isEmpty) return const [];
 
@@ -42,12 +37,25 @@ List<List<InkStroke>> segmentSyllables(
   final groups = <_Group>[];
   for (final stroke in sorted) {
     final last = groups.lastOrNull;
-    if (last != null && stroke.minX <= last.maxX) {
+    if (last != null && last.overlaps(stroke)) {
       last.add(stroke);
     } else {
       groups.add(_Group(stroke));
     }
   }
+  return [for (final g in groups) g.inDrawingOrder(drawn)];
+}
+
+/// Splits handwriting written left to right into at most [expectedCount]
+/// syllables using only the gaps between [columnClusters]: neighbours with
+/// the narrowest gap are joined first. Fast enough to run while writing;
+/// `readSyllables` makes the final split with help from the recognizer.
+List<List<InkStroke>> segmentSyllables(
+  List<InkStroke> strokes,
+  int expectedCount,
+) {
+  final columns = columnClusters(strokes);
+  final groups = [for (final column in columns) _Group.of(column)];
 
   final target = max(1, expectedCount);
   while (groups.length > target) {
@@ -61,14 +69,18 @@ List<List<InkStroke>> segmentSyllables(
     groups[narrowest].merge(groups.removeAt(narrowest + 1));
   }
 
-  return [
-    for (final group in groups)
-      [
-        for (final stroke in drawn)
-          if (group.strokes.contains(stroke)) stroke,
-      ],
-  ];
+  final drawn = [for (final column in columns) ...column];
+  final order = {for (final s in strokes) s: strokes.indexOf(s)};
+  drawn.sort((a, b) => order[a]!.compareTo(order[b]!));
+  return [for (final g in groups) g.inDrawingOrder(drawn)];
 }
+
+/// True for one complete Hangul syllable such as 가 or 힣, but not a lone
+/// letter such as ㄴ.
+bool isHangulSyllable(String text) =>
+    text.runes.length == 1 &&
+    text.runes.first >= 0xAC00 &&
+    text.runes.first <= 0xD7A3;
 
 /// Moves [strokes] so that their bounds start at ([margin], [margin]).
 /// Returns the moved strokes and the size of the area they now fill.
@@ -91,9 +103,24 @@ class _Group {
     strokes.add(first);
   }
 
+  factory _Group.of(List<InkStroke> strokes) {
+    final group = _Group(strokes.first);
+    strokes.skip(1).forEach(group.add);
+    return group;
+  }
+
   final strokes = <InkStroke>{};
   double minX;
   double maxX;
+
+  double get width => maxX - minX;
+
+  bool overlaps(InkStroke stroke) {
+    final overlap = min(maxX, stroke.maxX) - max(minX, stroke.minX);
+    if (overlap < 0) return false;
+    final narrower = min(width, stroke.maxX - stroke.minX);
+    return overlap >= 0.5 * narrower;
+  }
 
   void add(InkStroke stroke) {
     strokes.add(stroke);
@@ -104,4 +131,9 @@ class _Group {
   void merge(_Group other) => other.strokes.forEach(add);
 
   double gapToNext(_Group next) => next.minX - maxX;
+
+  List<InkStroke> inDrawingOrder(List<InkStroke> drawn) => [
+    for (final stroke in drawn)
+      if (strokes.contains(stroke)) stroke,
+  ];
 }

@@ -5,11 +5,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../services/handwriting_recognizer.dart';
 import '../domain/syllable_segmenter.dart';
+import '../domain/dictation_item.dart';
 import 'dictation_controller.dart';
 
 /// A live copy of the handwriting, split into one box per syllable.
 class SyllableGrid extends ConsumerWidget {
-  const SyllableGrid({super.key, required this.expectedCount});
+  const SyllableGrid({
+    super.key,
+    required this.level,
+    required this.expectedCount,
+  });
+
+  final DictationLevel level;
 
   /// How many syllables the answer has; the writing is split into at most
   /// this many boxes.
@@ -19,7 +26,13 @@ class SyllableGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final syllables = ref.watch(syllableBoxesProvider(expectedCount));
+    // While writing, a quick split by gaps; after checking, the split the
+    // per-box reading actually used.
+    final live = ref.watch(syllableBoxesProvider(expectedCount));
+    final checked = ref.watch(
+      dictationControllerProvider(level).select((s) => s.reading?.boxStrokes),
+    );
+    final syllables = checked ?? live;
     final scheme = Theme.of(context).colorScheme;
 
     return SizedBox(
