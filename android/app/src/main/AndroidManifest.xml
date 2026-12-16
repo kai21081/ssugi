@@ -2,7 +2,7 @@
     <!-- Downloads the Korean handwriting model on first use. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="한글 연습장"
+        android:label="Ssugi"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
