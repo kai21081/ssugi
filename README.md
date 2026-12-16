@@ -65,13 +65,14 @@ available, the app shows the answer and lets the learner mark their own
 writing. Recognition can misread neat handwriting, so the result screen also
 has a "바르게 썼는데 잘못 읽었어요" button to overrule it.
 
-**iOS extra step:** the ML Kit plugin uses Swift Package Manager and needs
-its resource bundle added by hand. Download
-`MLKitDigitalInkRecognition_resource.bundle` from the
-[d-date/google-mlkit-swiftpm 9.0.3 release](https://github.com/d-date/google-mlkit-swiftpm/releases/tag/9.0.3)
-and add it to the Runner target under *Build Phases → Copy Bundle
-Resources*. The `-ObjC -all_load` linker flags it also needs are already set
-in the Xcode project.
+**iOS:** the ML Kit plugin ships through Swift Package Manager, which does
+not copy ML Kit's resource bundle into the app. The bundle
+(`ios/Runner/MLKitDigitalInkRecognition_resource.bundle`, the catalog ML Kit
+uses to find and download the Korean model) is therefore committed and added
+to the Runner target's *Copy Bundle Resources*. It comes from the
+[d-date/google-mlkit-swiftpm 9.0.3 release](https://github.com/d-date/google-mlkit-swiftpm/releases/tag/9.0.3);
+replace it if the ML Kit version changes. The `-ObjC -all_load` linker flags
+ML Kit needs are also set in the Xcode project.
 
 ## Adding questions
 
