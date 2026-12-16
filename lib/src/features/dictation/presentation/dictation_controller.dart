@@ -127,11 +127,15 @@ class DictationController extends Notifier<DictationState> {
       state = state.copyWith(phase: DictationPhase.selfCheck);
       return;
     }
-    final answer = state.current.answer;
-    final match = candidates.where((c) => sameLetters(c, answer)).firstOrNull;
-    final read = match ?? candidates.first;
+    // Grade only the recognizer's best guess. Lower-ranked guesses are
+    // often the dictionary word the learner meant to write (시게 → 시계),
+    // which would accept misspellings.
+    final read = candidates.first;
     state = state.copyWith(recognized: () => read);
-    _record(isCorrect: match != null, userAnswer: read);
+    _record(
+      isCorrect: sameLetters(read, state.current.answer),
+      userAnswer: read,
+    );
   }
 
   /// The learner's own verdict when checking by eye.
@@ -140,11 +144,11 @@ class DictationController extends Notifier<DictationState> {
     _record(isCorrect: isCorrect, userAnswer: null);
   }
 
-  /// Handwriting recognition can misread neat writing; let the learner
-  /// overrule a "wrong" verdict.
-  void markLastAsCorrect() {
+  /// Handwriting recognition can misread writing either way; let the
+  /// learner flip the verdict.
+  void flipLastVerdict() {
     final last = state.lastOutcome;
-    if (last == null || last.isCorrect) return;
+    if (last == null) return;
     state = state.copyWith(
       outcomes: [
         ...state.outcomes.sublist(0, state.outcomes.length - 1),
@@ -152,7 +156,7 @@ class DictationController extends Notifier<DictationState> {
           question: last.question,
           correctAnswer: last.correctAnswer,
           userAnswer: last.userAnswer,
-          isCorrect: true,
+          isCorrect: !last.isCorrect,
         ),
       ],
     );

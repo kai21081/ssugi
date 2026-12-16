@@ -43,8 +43,8 @@ void main() {
       expect(state().phase, DictationPhase.writing);
     });
 
-    test('correct when any candidate matches the answer', () async {
-      recognizer.candidates = ['가치', state().current.answer];
+    test('correct when the best guess matches the answer', () async {
+      recognizer.candidates = [state().current.answer, '다른글자'];
       write();
       await check();
 
@@ -53,15 +53,28 @@ void main() {
       expect(state().recognized, state().current.answer);
     });
 
-    test('wrong answer can be overruled by the learner', () async {
+    test('a lower-ranked guess does not count', () async {
+      // The learner misspelled it; the recognizer's second guess is the
+      // dictionary word.
+      recognizer.candidates = ['틀린글자', state().current.answer];
+      write();
+      await check();
+
+      expect(state().lastOutcome!.isCorrect, isFalse);
+      expect(state().recognized, '틀린글자');
+    });
+
+    test('the learner can flip the verdict', () async {
       recognizer.candidates = ['틀린글자'];
       write();
       await check();
 
       expect(state().lastOutcome!.isCorrect, isFalse);
       expect(state().recognized, '틀린글자');
-      controller().markLastAsCorrect();
+      controller().flipLastVerdict();
       expect(state().lastOutcome!.isCorrect, isTrue);
+      controller().flipLastVerdict();
+      expect(state().lastOutcome!.isCorrect, isFalse);
       expect(state().outcomes, hasLength(1));
     });
 

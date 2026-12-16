@@ -294,7 +294,7 @@ class _BottomPanel extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium,
             ),
-            if (state.recognized != null && !outcome.isCorrect)
+            if (state.recognized != null)
               Text('읽은 글자: ${state.recognized}', textAlign: TextAlign.center),
             const SizedBox(height: 8),
             Row(
@@ -314,10 +314,12 @@ class _BottomPanel extends ConsumerWidget {
                 ),
               ],
             ),
-            if (!outcome.isCorrect && state.recognized != null)
+            if (state.recognized != null)
               TextButton(
-                onPressed: controller.markLastAsCorrect,
-                child: const Text('바르게 썼는데 잘못 읽었어요'),
+                onPressed: controller.flipLastVerdict,
+                child: Text(
+                  outcome.isCorrect ? '틀리게 썼는데 맞았다고 했어요' : '바르게 썼는데 잘못 읽었어요',
+                ),
               ),
           ],
         );
