@@ -13,6 +13,8 @@ A small Flutter app for practising Korean writing:
 - **문법 (grammar)** – fill-in-the-blank questions on confusing spellings
   (되/돼, 안/않, 맞히다/맞추다 …), particles, honorifics, and tense.
 
+For decisions, status, roadmap and handover notes see [AGENTS.md](AGENTS.md).
+
 ## Architecture
 
 State is managed with [Riverpod 3](https://riverpod.dev) (`flutter_riverpod`,
