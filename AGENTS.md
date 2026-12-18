@@ -213,8 +213,22 @@ For the Sunday version, in a suggested order (the owner picks):
 6. **On-device ML Kit test**: an integration test that replays saved writings
    through the real recognizer on the iPhone.
 
-**Requested 2026-12-18, design being agreed: recorded voice for 받아쓰기.**
-See the decision log once the owner answers; until then nothing is built.
+**Recorded voice for 받아쓰기 (requested 2026-12-18; plan proposed, awaiting
+the owner's go-ahead).** The owner wants a parent's recordings, or any
+recording, used as 받아쓰기 audio; long sentences are cut up and words served.
+Proposed plan:
+- Phase 1: a level 우리 목소리. The parent records a clip (`record` package),
+  types what was said, and the app splits the clip at pauses (silence
+  detection on the WAV, no model). The parent checks or nudges the cuts and
+  ticks the words to use. Words are played as clips of the file
+  (`just_audio` ClippingAudioSource). Stored on the device only.
+- Phase 2: automatic word timing for speech without pauses, using on-device
+  Whisper (`whisper_ggml`, model download ~75–150 MB), and suggestions for
+  which words to pick.
+- Cuts are made per 어절 (사과를, 먹었어요), not per noun or verb stem: 연음
+  moves sounds across the boundary (책을 is said [채글]), so cutting off a
+  particle gives a wrong sound. Automatic noun/verb picking would need a
+  Korean morphological analyzer, which has no good on-device Flutter option.
 
 Later or optional: a calm weekly practice counter; a keyboard toggle is **not**
 planned for 받아쓰기 (decision 2).
