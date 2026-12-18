@@ -12,9 +12,9 @@ import 'handwriting_pad_controller.dart';
 import 'syllable_grid.dart';
 
 class DictationScreen extends ConsumerStatefulWidget {
-  const DictationScreen({super.key, required this.level});
+  const DictationScreen({super.key, required this.source});
 
-  final DictationLevel level;
+  final DictationSource source;
 
   @override
   ConsumerState<DictationScreen> createState() => _DictationScreenState();
@@ -24,7 +24,7 @@ class _DictationScreenState extends ConsumerState<DictationScreen> {
   final _padKey = GlobalKey();
 
   DictationController get _controller =>
-      ref.read(dictationControllerProvider(widget.level).notifier);
+      ref.read(dictationControllerProvider(widget.source).notifier);
 
   @override
   void initState() {
@@ -40,18 +40,18 @@ class _DictationScreenState extends ConsumerState<DictationScreen> {
   }
 
   void _restart() {
-    ref.invalidate(dictationControllerProvider(widget.level));
+    ref.invalidate(dictationControllerProvider(widget.source));
     _controller.speak();
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(dictationControllerProvider(widget.level));
+    final state = ref.watch(dictationControllerProvider(widget.source));
     final finished = state.phase == DictationPhase.finished;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('받아쓰기 · ${widget.level.label}'),
+        title: Text('받아쓰기 · ${widget.source.label}'),
         actions: [
           if (!finished)
             Padding(
@@ -73,7 +73,7 @@ class _DictationScreenState extends ConsumerState<DictationScreen> {
                     const KoreanVoiceWarning(),
                     const _RecognizerStatus(),
                     _ListenButtons(
-                      hasContext: state.current.context != null,
+                      hasContext: state.current.hasContext,
                       onSpeak: () => _controller.speak(),
                       onSpeakSlow: () => _controller.speak(slow: true),
                       onSpeakContext: () => _controller.speakContext(),
@@ -89,7 +89,7 @@ class _DictationScreenState extends ConsumerState<DictationScreen> {
                       const _PadTools(),
                     const SizedBox(height: 8),
                     SyllableGrid(
-                      level: widget.level,
+                      source: widget.source,
                       expectedCount: syllableCount(state.current.answer),
                     ),
                     const SizedBox(height: 12),

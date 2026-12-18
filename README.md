@@ -7,6 +7,10 @@ A small Flutter app for practising Korean writing:
   checks your handwriting with on-device recognition (Google ML Kit Digital
   Ink, Korean model). Two levels: 기초 낱말 and 받침 낱말. 받아쓰기 is words only; spacing is
   practised by reading sentences in 띄어쓰기.
+- **내 녹음으로 받아쓰기** – record anything (a parent saying words, a song
+  playing from a speaker). On iOS the app works out what was said with
+  Apple's speech recognition (or you type it), then asks for its words one at
+  a time; 문장으로 듣기 plays your recording. Recordings stay on the phone.
 - **띄어쓰기 (spacing)** – a sentence is shown with all spaces removed. Tap
   between letters to mark where the spaces go, then check. Missing and extra
   spaces are marked, with a short explanation of the rule.

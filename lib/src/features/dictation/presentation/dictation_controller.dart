@@ -7,8 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../common/random_provider.dart';
 import '../../../common/session_progress.dart';
 import '../../../common/text_normalizer.dart';
+import '../../../services/clip_player.dart';
 import '../../../services/handwriting_recognizer.dart';
 import '../../../services/tts_service.dart';
+import '../../recordings/application/recordings_controller.dart';
+import '../../recordings/domain/recording.dart';
 import '../data/dictation_repository.dart';
 import '../application/syllable_reader.dart';
 import '../domain/dictation_item.dart';
@@ -90,27 +93,49 @@ class DictationState {
 }
 
 class DictationController extends Notifier<DictationState> {
-  DictationController(this.level);
+  DictationController(this.source);
 
   static const itemsPerSession = 10;
 
-  final DictationLevel level;
+  final DictationSource source;
 
   @override
   DictationState build() {
-    final all = ref.read(dictationRepositoryProvider).itemsFor(level);
+    final all = switch (source) {
+      LevelSource(:final level) =>
+        ref.read(dictationRepositoryProvider).itemsFor(level),
+      RecordingSource(:final recordingId) => itemsFromRecordings(
+        ref.read(recordingsProvider).value ?? const [],
+        recordingId: recordingId,
+      ),
+    };
     final items = pickRandom(all, itemsPerSession, ref.read(randomProvider));
     return DictationState(items: items);
   }
 
   TtsService get _tts => ref.read(ttsServiceProvider);
+  ClipPlayer get _player => ref.read(clipPlayerProvider);
 
-  Future<void> speak({bool slow = false}) =>
-      _tts.speak(state.current.answer, slow: slow);
+  Future<void> speak({bool slow = false}) async {
+    final item = state.current;
+    if (item.audioPath case final path?) {
+      await _tts.stop();
+      await _player.play(path, slow: slow);
+    } else {
+      await _player.stop();
+      await _tts.speak(item.answer, slow: slow);
+    }
+  }
 
   Future<void> speakContext() async {
-    final context = state.current.context;
-    if (context != null) await _tts.speak(context);
+    final item = state.current;
+    if (item.contextAudioPath case final path?) {
+      await _tts.stop();
+      await _player.play(path);
+    } else if (item.context case final context?) {
+      await _player.stop();
+      await _tts.speak(context);
+    }
   }
 
   /// Reads the handwriting and grades it. Falls back to [DictationPhase.selfCheck]
@@ -265,9 +290,31 @@ class DictationController extends Notifier<DictationState> {
 }
 
 final dictationControllerProvider = NotifierProvider.autoDispose
-    .family<DictationController, DictationState, DictationLevel>(
+    .family<DictationController, DictationState, DictationSource>(
       DictationController.new,
     );
+
+/// 받아쓰기 items from recordings: every word of each recording, spoken by
+/// text-to-speech, with the recording itself as the sentence to listen to.
+/// A recording of a single word is played as the word.
+List<DictationItem> itemsFromRecordings(
+  List<Recording> recordings, {
+  String? recordingId,
+}) {
+  final items = <DictationItem>[];
+  for (final recording in recordings) {
+    if (recordingId != null && recording.id != recordingId) continue;
+    final words = recording.words;
+    for (final word in words) {
+      items.add(
+        words.length == 1
+            ? DictationItem(word, audioPath: recording.path)
+            : DictationItem(word, contextAudioPath: recording.path),
+      );
+    }
+  }
+  return items;
+}
 
 /// How many syllables (letters, without spaces or punctuation) [answer] has.
 int syllableCount(String answer) => normalizeLetters(answer).length;

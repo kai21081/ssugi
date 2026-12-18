@@ -13,11 +13,13 @@ the code alone, without the conversation that produced them.
 
 ## 1. What the app is
 
-A Flutter app (Android and iOS) for practising Korean writing. Three modes:
+A Flutter app (Android and iOS) for practising Korean writing. Three modes,
+plus 받아쓰기 from the learner's own recordings:
 
 | Mode | What the learner does | Graded on |
 |---|---|---|
 | **받아쓰기** (dictation) | Hears a word (text-to-speech), writes it by hand on the screen | Handwriting recognition (Google ML Kit Digital Ink, Korean), syllable by syllable |
+| **내 녹음으로 받아쓰기** | Records anything (a parent's voice, a song from a speaker); the app works out the text and asks for its words one at a time | Same as 받아쓰기; the answer key comes from speech recognition or is typed |
 | **띄어쓰기** (spacing) | Sees a sentence with its spaces removed, taps between letters to place spaces | Exact space positions, with an explanation |
 | **문법** (grammar) | Fill-in-the-blank, multiple choice: 맞춤법, 조사, 높임말, 시제 | The chosen answer, with an explanation |
 
@@ -37,6 +39,13 @@ Last updated: 2026-12-18.
 - Recognizer-guided syllable split and the "no lone 자음/모음" rule (built
   after the last device test). Tests from the owner's real writing pass.
 - Live grid using the same split as grading.
+
+**Built 2026-12-18, never run on a device (check first)**
+- 내 녹음으로 받아쓰기: recording, Apple speech recognition (Swift channel
+  in `ios/Runner/AppDelegate.swift`, never compiled: no Xcode in the cloud
+  session), playback, and that text-to-speech still uses the speaker after
+  a recording (the recorder switches the iOS audio session to
+  play-and-record).
 
 **Never run on a device**
 - Android: the owner's Android SDK needs API 36 and licences accepted.
@@ -93,6 +102,10 @@ lib/
   src/services/                     device services behind interfaces
     tts_service.dart                TtsService ← flutter_tts
     handwriting_recognizer.dart     HandwritingRecognizer ← ML Kit; InkStroke
+    voice_recorder.dart             VoiceRecorder ← record (m4a, max 60 s)
+    clip_player.dart                ClipPlayer ← just_audio (normal, 0.7×)
+    speech_transcriber.dart         SpeechTranscriber ← `ssugi/speech` channel
+                                    (iOS SFSpeechRecognizer; null elsewhere)
   src/features/<feature>/
     domain/                         plain models and pure logic
     data/                           repositories with the question banks
@@ -104,10 +117,14 @@ Rules:
 - One `Notifier` per screen holds session state; widgets only watch state and
   call controller methods.
 - Devices and randomness are providers (`ttsServiceProvider`,
-  `handwritingRecognizerProvider`, `randomProvider`) so tests override them
+  `handwritingRecognizerProvider`, `clipPlayerProvider`,
+  `voiceRecorderProvider`, `speechTranscriberProvider`,
+  `recordingStoreProvider`, `randomProvider`) so tests override them
   with fakes from `test/helpers/fakes.dart`.
 - Family providers take their argument through the notifier's constructor
-  (Riverpod 3 style), e.g. `DictationController(this.level)`.
+  (Riverpod 3 style), e.g. `DictationController(this.source)`. Family
+  arguments need value equality (`LevelSource`, `RecordingSource` define
+  `==`).
 - Content lives in the repositories (`*_repository.dart`). The README says
   how to add words, sentences and questions.
 
@@ -133,6 +150,26 @@ Logs (debug builds, terminal of `flutter run`):
 - `[ink-sample] {json}`: the exact strokes of each checked writing, in the
   fixture format. Use these to add test cases (section 8).
 
+## 6b. 받아쓰기 from recordings
+
+- `features/recordings/`: `Recording` (id, audio path, text, transcribing),
+  `FileRecordingStore` (app documents folder `recordings/`: `<id>.m4a` and
+  `recordings.json`; only file names stored, as the folder moves between
+  installs), `RecordingsController` (AsyncNotifier: add → transcribe, setText,
+  delete), `RecorderController` (start/stop microphone, 60 s limit),
+  `RecordingsScreen`.
+- Text: Apple speech recognition (`ko-KR`, on the device when supported,
+  else Apple's servers). When it fails, or on Android, the learner types it
+  ("적기"). The list hides the text (shows "낱말 N개") so words are not seen
+  before writing; "글자 보기·고치기" shows and corrects it.
+- Words: `practiceWords` takes each whole 어절 (사과를, 먹었어요), Hangul only
+  (words with digits or Latin letters are skipped: 3 vs 셋), no repeats.
+- `DictationSource`: `LevelSource(level)` or `RecordingSource(id?)` (null =
+  all recordings). `itemsFromRecordings` makes one `DictationItem` per word:
+  듣기 reads the word by text-to-speech; 문장으로 듣기 plays the recording
+  (`contextAudioPath`). A one-word recording is played as the word itself
+  (`audioPath`).
+
 ## 7. Setup and running
 
 - Flutter **3.50+** (Dart 3.14). `flutter pub get`, `flutter run`.
@@ -145,6 +182,8 @@ Logs (debug builds, terminal of `flutter run`):
   permission and the TTS_SERVICE query are in the manifest.
 - First use of 받아쓰기 downloads the Korean model (about 13 MB), so the
   device needs internet once.
+- Permissions: iOS `NSMicrophoneUsageDescription` and
+  `NSSpeechRecognitionUsageDescription` in Info.plist; Android `RECORD_AUDIO`.
 - Quit Xcode before `git pull`; otherwise Xcode asks "modified by another
   application". Answer "Use Version on Disk".
 
@@ -187,6 +226,9 @@ Logs (debug builds, terminal of `flutter run`):
   after `stop()`; it is not used.
 - In widget tests use a phone-sized view (see `test/app_test.dart`); bottom
   sheets do not fit in the default 800×600.
+- The Swift speech channel lives in `AppDelegate.swift` (no new Xcode file,
+  so project.pbxproj did not need editing). Cloud sessions cannot compile
+  Swift; build errors there show up only on the owner's Mac.
 - Timers in providers must be cancellable (`Timer` + `ref.onDispose`), or
   widget tests fail with "A Timer is still pending".
 
@@ -213,30 +255,11 @@ For the Sunday version, in a suggested order (the owner picks):
 6. **On-device ML Kit test**: an integration test that replays saved writings
    through the real recognizer on the iPhone.
 
-**Own recordings for 받아쓰기, such as song lyrics (requested 2026-12-18;
-plan proposed, awaiting the owner's go-ahead).** Any audio: a parent saying
-words, or a favourite song playing on YouTube. Proposed plan:
-- Getting the audio: record through the microphone (the song plays from a
-  speaker or another device), or import an audio file. Not possible or not
-  allowed: capturing another app's sound (iOS forbids it, YouTube opts out
-  on Android) and downloading from YouTube (against its terms).
-- Text: the learner types or pastes what is said (song lyrics), line by line.
-  The app ships no lyrics. Speech recognition is unreliable on singing over
-  music, so the typed text is the answer key.
-- Timing, two ways, no model needed: tap along (play the clip and tap as
-  each line starts, karaoke style; works with music), or cut at pauses
-  (spoken clips). The learner can nudge each cut.
-- Practice: play one line; show the line with one 어절 blanked; the learner
-  handwrites that word. Keeps decision 1 (words only, no spacing) while the
-  song gives context. Playback by clipping the file (`just_audio`), slower
-  speed available.
-- Stored on the device only; recordings are never uploaded.
-- Later: automatic line timing with on-device Whisper (`whisper_ggml`,
-  75–150 MB model), weaker on singing.
-- Cut and blank per 어절, never inside one: 연음 moves sounds across the
-  boundary (책을 is said [채글]). Automatic noun/verb picking would need a
-  Korean morphological analyzer; no good on-device option, so the learner
-  picks or the app picks a random 어절.
+**Recordings, later ideas:** import an audio file instead of recording;
+Android transcription (Android 13+ can recognise from a file; or on-device
+Whisper); for songs, tap-along line timing if speech recognition fails on
+singing. Not allowed: capturing another app's sound or downloading from
+YouTube.
 
 Later or optional: a calm weekly practice counter; a keyboard toggle is **not**
 planned for 받아쓰기 (decision 2).
@@ -256,3 +279,4 @@ planned for 받아쓰기 (decision 2).
 | 2026-12-17 | 받아쓰기 is words only; spacing learned in 띄어쓰기. |
 | 2026-12-17 | Keyboard stays out of 받아쓰기; typing gets its own game with rescue words. |
 | 2026-12-18 | This playbook (AGENTS.md) is the handover document, updated with every change. |
+| 2026-12-18 | 받아쓰기 from own recordings: the app works out the text (speech recognition, correctable), serves each 어절 by text-to-speech, and 문장으로 듣기 plays the recording. No audio cutting. Recordings stay on the device. |

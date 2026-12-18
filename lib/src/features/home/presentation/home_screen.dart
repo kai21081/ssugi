@@ -4,6 +4,7 @@ import '../../dictation/domain/dictation_item.dart';
 import '../../dictation/presentation/dictation_screen.dart';
 import '../../grammar/domain/grammar_question.dart';
 import '../../grammar/presentation/grammar_screen.dart';
+import '../../recordings/presentation/recordings_screen.dart';
 import '../../spacing/presentation/spacing_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -22,7 +23,7 @@ class HomeScreen extends StatelessWidget {
       ],
     );
     if (picked != null && context.mounted) {
-      _push(context, DictationScreen(level: picked.value));
+      _push(context, DictationScreen(source: LevelSource(picked.value)));
     }
   }
 
@@ -53,6 +54,12 @@ class HomeScreen extends StatelessWidget {
               title: '받아쓰기',
               subtitle: '낱말을 듣고 화면에 직접 써 보세요.',
               onTap: () => _pickDictationLevel(context),
+            ),
+            _MenuCard(
+              icon: Icons.mic,
+              title: '내 녹음으로 받아쓰기',
+              subtitle: '녹음한 말이나 노래에서 낱말을 골라 받아써요.',
+              onTap: () => _push(context, const RecordingsScreen()),
             ),
             _MenuCard(
               icon: Icons.space_bar,

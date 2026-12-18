@@ -11,7 +11,9 @@ void main() {
   late ProviderContainer container;
   late FakeTts tts;
   late FakeRecognizer recognizer;
-  final provider = dictationControllerProvider(DictationLevel.batchim);
+  final provider = dictationControllerProvider(
+    const LevelSource(DictationLevel.batchim),
+  );
 
   Future<void> setUpWith({required bool available}) async {
     tts = FakeTts();

@@ -12,11 +12,11 @@ import 'dictation_controller.dart';
 class SyllableGrid extends ConsumerWidget {
   const SyllableGrid({
     super.key,
-    required this.level,
+    required this.source,
     required this.expectedCount,
   });
 
-  final DictationLevel level;
+  final DictationSource source;
 
   /// How many syllables the answer has; the writing is split into at most
   /// this many boxes.
@@ -35,7 +35,7 @@ class SyllableGrid extends ConsumerWidget {
     final gradedAsync = ref.watch(syllableBoxesProvider(expectedCount));
     final graded = gradedAsync.isLoading ? null : gradedAsync.value;
     final checked = ref.watch(
-      dictationControllerProvider(level).select((s) => s.reading?.boxStrokes),
+      dictationControllerProvider(source).select((s) => s.reading?.boxStrokes),
     );
     final List<List<InkStroke>> syllables = checked ?? graded ?? quick;
     final scheme = Theme.of(context).colorScheme;

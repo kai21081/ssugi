@@ -7,14 +7,18 @@ import 'package:ssugi/src/features/dictation/presentation/handwriting_pad.dart';
 import 'helpers/fakes.dart';
 
 void main() {
-  Future<void> pumpApp(WidgetTester tester, {FakeTts? tts}) async {
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    FakeTts? tts,
+    FakeTranscriber? transcriber,
+  }) async {
     // A phone-sized screen.
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: fakeOverrides(tts: tts),
+        overrides: fakeOverrides(tts: tts, transcriber: transcriber),
         child: const KoreanPracticeApp(),
       ),
     );
@@ -83,5 +87,26 @@ void main() {
     await tester.tap(find.text('띄어쓰기'));
     await tester.pumpAndSettle();
     expect(find.text('이 기기에 한국어 음성이 없어요.'), findsNothing);
+  });
+
+  testWidgets('recordings: record, then practise its words', (tester) async {
+    await pumpApp(tester, transcriber: FakeTranscriber()..heard = '나비가 날아요');
+    await tester.tap(find.text('내 녹음으로 받아쓰기'));
+    await tester.pumpAndSettle();
+    expect(find.text('아직 녹음이 없어요.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('start-recording')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('stop-recording')));
+    await tester.pumpAndSettle();
+
+    // The text stays hidden; only how many words it has.
+    expect(find.text('낱말 2개'), findsOneWidget);
+    expect(find.textContaining('나비가'), findsNothing);
+
+    await tester.tap(find.widgetWithText(FilledButton, '받아쓰기'));
+    await tester.pumpAndSettle();
+    expect(find.text('받아쓰기 · 내 녹음'), findsOneWidget);
+    expect(find.text('문장으로 듣기'), findsOneWidget);
   });
 }
