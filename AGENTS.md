@@ -213,22 +213,30 @@ For the Sunday version, in a suggested order (the owner picks):
 6. **On-device ML Kit test**: an integration test that replays saved writings
    through the real recognizer on the iPhone.
 
-**Recorded voice for 받아쓰기 (requested 2026-12-18; plan proposed, awaiting
-the owner's go-ahead).** The owner wants a parent's recordings, or any
-recording, used as 받아쓰기 audio; long sentences are cut up and words served.
-Proposed plan:
-- Phase 1: a level 우리 목소리. The parent records a clip (`record` package),
-  types what was said, and the app splits the clip at pauses (silence
-  detection on the WAV, no model). The parent checks or nudges the cuts and
-  ticks the words to use. Words are played as clips of the file
-  (`just_audio` ClippingAudioSource). Stored on the device only.
-- Phase 2: automatic word timing for speech without pauses, using on-device
-  Whisper (`whisper_ggml`, model download ~75–150 MB), and suggestions for
-  which words to pick.
-- Cuts are made per 어절 (사과를, 먹었어요), not per noun or verb stem: 연음
-  moves sounds across the boundary (책을 is said [채글]), so cutting off a
-  particle gives a wrong sound. Automatic noun/verb picking would need a
-  Korean morphological analyzer, which has no good on-device Flutter option.
+**Own recordings for 받아쓰기, such as song lyrics (requested 2026-12-18;
+plan proposed, awaiting the owner's go-ahead).** Any audio: a parent saying
+words, or a favourite song playing on YouTube. Proposed plan:
+- Getting the audio: record through the microphone (the song plays from a
+  speaker or another device), or import an audio file. Not possible or not
+  allowed: capturing another app's sound (iOS forbids it, YouTube opts out
+  on Android) and downloading from YouTube (against its terms).
+- Text: the learner types or pastes what is said (song lyrics), line by line.
+  The app ships no lyrics. Speech recognition is unreliable on singing over
+  music, so the typed text is the answer key.
+- Timing, two ways, no model needed: tap along (play the clip and tap as
+  each line starts, karaoke style; works with music), or cut at pauses
+  (spoken clips). The learner can nudge each cut.
+- Practice: play one line; show the line with one 어절 blanked; the learner
+  handwrites that word. Keeps decision 1 (words only, no spacing) while the
+  song gives context. Playback by clipping the file (`just_audio`), slower
+  speed available.
+- Stored on the device only; recordings are never uploaded.
+- Later: automatic line timing with on-device Whisper (`whisper_ggml`,
+  75–150 MB model), weaker on singing.
+- Cut and blank per 어절, never inside one: 연음 moves sounds across the
+  boundary (책을 is said [채글]). Automatic noun/verb picking would need a
+  Korean morphological analyzer; no good on-device option, so the learner
+  picks or the app picks a random 어절.
 
 Later or optional: a calm weekly practice counter; a keyboard toggle is **not**
 planned for 받아쓰기 (decision 2).
